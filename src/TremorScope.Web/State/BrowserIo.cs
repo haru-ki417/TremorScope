@@ -17,6 +17,9 @@ public sealed class BrowserIo(IJSRuntime js) : IAsyncDisposable
 
     public async ValueTask DownloadAsync(string name, string mime, byte[] bytes) => await (await Io()).InvokeVoidAsync("download", name, mime, bytes);
 
+    /// <summary>ファイルを選んでもらい、中身を文字列で返す（選ばなかったら null）</summary>
+    public async ValueTask<string?> PickTextAsync(string accept) => await (await Io()).InvokeAsync<string?>("pickText", accept);
+
     public async ValueTask PrintAsync() => await (await Io()).InvokeVoidAsync("print");
 
     public async ValueTask<string?> LoadAsync(string key) => await (await Io()).InvokeAsync<string?>("load", key);

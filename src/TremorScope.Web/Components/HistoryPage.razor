@@ -10,7 +10,18 @@
         <div class="head-actions">
             <button class="btn" disabled="@(Shown.Count == 0)" @onclick='() => L.ExportSessionsCsvAsync(Shown, "tremorscope_sessions.csv")'><Icon Name="download" />CSV で書き出す</button>
             <div class="menu-host">
-                <button class="btn" @onclick="() => demoMenu = !demoMenu"><Icon Name="plus" />見本を追加</button>
+                <button class="btn" @onclick="() => { backupMenu = !backupMenu; demoMenu = false; }"><Icon Name="download" />引き継ぎ</button>
+                @if (backupMenu)
+                {
+                    <div class="menu-backdrop" @onclick="() => backupMenu = false"></div>
+                    <div class="menu right">
+                        <button class="menu-item" disabled="@(L.Sessions.Count == 0)" @onclick="ExportBackup">記録をファイルに書き出す</button>
+                        <button class="menu-item" @onclick="ImportBackup">ファイルから読み込む</button>
+                    </div>
+                }
+            </div>
+            <div class="menu-host">
+                <button class="btn" @onclick="() => { demoMenu = !demoMenu; backupMenu = false; }"><Icon Name="plus" />見本を追加</button>
                 @if (demoMenu)
                 {
                     <div class="menu-backdrop" @onclick="() => demoMenu = false"></div>
@@ -23,6 +34,11 @@
             </div>
         </div>
     </header>
+
+    @if (L.BackupMessage is not null)
+    {
+        <p class="note @(L.BackupFailed ? "error" : "")"><Icon Name="@(L.BackupFailed ? "warn" : "check")" Small="true" />@L.BackupMessage</p>
+    }
 
     @if (L.StorageWarning is not null)
     {
@@ -120,7 +136,7 @@
 @if (confirmAll)
 {
     <Modal Title="すべての記録を消しますか" OnClose="() => confirmAll = false">
-        <p>この端末に保存した @L.Sessions.Count 件の記録をすべて消します。元に戻せません。必要なら先に CSV で書き出してください。</p>
+        <p>この端末に保存した @L.Sessions.Count 件の記録をすべて消します。元に戻せません。必要なら先に「引き継ぎ」→「記録をファイルに書き出す」で控えを残してください。</p>
         <div class="modal-foot">
             <button class="btn" @onclick="() => confirmAll = false">やめる</button>
             <button class="btn primary danger" @onclick="DeleteAll">すべて消す</button>
@@ -132,7 +148,7 @@
     private const string AllKey = "\u0001all";
     private string filter = AllKey;
     private Hand? hand;
-    private bool demoMenu, confirmAll;
+    private bool demoMenu, backupMenu, confirmAll;
 
     private List<Session> Shown => L.Sessions
         .Where(s => filter == AllKey || s.DisplayLabel == filter)
@@ -143,6 +159,18 @@
     {
         demoMenu = false;
         await L.AddDemoAsync(p);
+    }
+
+    private async Task ExportBackup()
+    {
+        backupMenu = false;
+        await L.ExportBackupAsync();
+    }
+
+    private async Task ImportBackup()
+    {
+        backupMenu = false;
+        await L.ImportBackupAsync();
     }
 
     private async Task DeleteAll()

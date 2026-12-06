@@ -11,6 +11,20 @@ export function download(name, mime, bytes) {
 
 export function print() { window.print(); }
 
+// ファイルを選んでもらい、中身を文字列で返す（選ばずに閉じたら null）
+export function pickText(accept) {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = accept || '';
+    input.addEventListener('change', async () => {
+      const f = input.files && input.files[0];
+      try { resolve(f ? await f.text() : null); } catch { resolve(null); }
+    });
+    input.addEventListener('cancel', () => resolve(null));
+    input.click();
+  });
+}
+
 export function load(key) { try { return localStorage.getItem(key); } catch { return null; } }
 export function save(key, value) {
   try { localStorage.setItem(key, value); return true; } catch { return false; }
