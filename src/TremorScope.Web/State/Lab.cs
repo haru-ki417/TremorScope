@@ -575,5 +575,48 @@ public sealed class Lab(BrowserIo io)
 
     public ValueTask PrintAsync() => io.PrintAsync();
 
+    // ---- 記録の引き継ぎ（機種変更・別のブラウザーへ）
+
+    /// <summary>引き継ぎの結果の知らせ（画面に出す）</summary>
+    public string? BackupMessage { get; private set; }
+
+    public bool BackupFailed { get; private set; }
+
+    public async Task ExportBackupAsync()
+    {
+        var json = Backup.Create(Sessions, Json);
+        await io.DownloadAsync($"tremorscope_backup_{DateTime.Now:yyyyMMdd_HHmm}.json", "application/json", Encoding.UTF8.GetBytes(json));
+        BackupFailed = false;
+        BackupMessage = $"{Sessions.Count} 件の記録をファイルに書き出しました。新しい端末の「履歴と経過」→「引き継ぎ」→「ファイルから読み込む」で戻せます。";
+        Notify();
+    }
+
+    public async Task ImportBackupAsync()
+    {
+        var text = await io.PickTextAsync(".json,application/json");
+        if (text is null) return;
+        try
+        {
+            var (added, duplicates, broken) = Backup.Merge(text, Sessions, Json);
+            if (added.Count > 0)
+            {
+                Sessions.AddRange(added);
+                Sessions.Sort((a, b) => b.MeasuredAtUtc.CompareTo(a.MeasuredAtUtc));
+                await PersistAsync();
+            }
+            var parts = new List<string> { $"{added.Count} 件の記録を読み込みました" };
+            if (duplicates > 0) parts.Add($"すでにある {duplicates} 件は重ねていません");
+            if (broken > 0) parts.Add($"読めない {broken} 件は飛ばしました");
+            BackupFailed = false;
+            BackupMessage = string.Join("。", parts) + "。";
+        }
+        catch (FormatException e)
+        {
+            BackupFailed = true;
+            BackupMessage = e.Message;
+        }
+        Notify();
+    }
+
     public ValueTask BindPermissionButtonAsync(string id) => io.BindPermissionButtonAsync(id, self!);
 }
